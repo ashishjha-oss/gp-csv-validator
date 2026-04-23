@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GP Master File Validator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f7f5;--surface:#fff;--surface2:#f1f0ee;--border:#e2e1dd;--border2:#c8c7c3;
+  --text:#1a1a18;--text2:#6b6b67;--text3:#9b9b97;
+  --blue:#185FA5;--blue-bg:#e6f1fb;--blue-t:#0c447c;
+  --red:#A32D2D;--red-bg:#fcebeb;--red-t:#791f1f;
+  --amber:#854F0B;--amber-bg:#faeeda;--amber-t:#633806;
+  --green:#3B6D11;--green-bg:#eaf3de;--green-t:#27500a;
+  --r:10px;--rs:6px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6}
+.app{max-width:980px;margin:0 auto;padding:2rem 1.5rem}
+
+/* HEADER */
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;padding-bottom:1.25rem;border-bottom:1px solid var(--border)}
+.logo{font-size:20px;font-weight:700;letter-spacing:-0.4px}.logo span{color:var(--blue)}
+.logo-sub{font-size:12px;color:var(--text3);margin-top:2px}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:7px 14px;border-radius:var(--rs);border:1px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer;transition:all .15s;text-decoration:none}
+.btn:hover{background:var(--surface2)}.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}.btn.primary:hover{background:var(--blue-t)}
+.btn svg{width:14px;height:14px}
+
+/* UPLOAD */
+.drop-zone{border:2px dashed var(--border2);border-radius:var(--r);padding:3rem 2rem;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface)}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--blue);background:var(--blue-bg)}
+.drop-icon{width:52px;height:52px;margin:0 auto 1rem;background:var(--surface2);border-radius:12px;display:flex;align-items:center;justify-content:center}
+.drop-title{font-size:16px;font-weight:600;margin-bottom:6px}
+.drop-sub{font-size:13px;color:var(--text2)}.drop-sub b{color:var(--blue);cursor:pointer}
+.drop-formats{margin-top:8px;font-size:12px;color:var(--text3)}
+#fileInput{display:none}
+
+.checklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:1.5rem}
+.check-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--rs);padding:9px 13px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)}
+.check-dot{width:6px;height:6px;border-radius:50%;background:var(--blue);flex-shrink:0}
+
+/* PROGRESS */
+#progressSection{display:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:2.5rem 2rem;text-align:center}
+.prog-title{font-size:15px;font-weight:600;margin-bottom:4px}
+.prog-sub{font-size:13px;color:var(--text2);margin-bottom:1.5rem}
+.prog-bar{height:6px;background:var(--surface2);border-radius:99px;overflow:hidden;max-width:360px;margin:0 auto}
+.prog-fill{height:100%;background:var(--blue);border-radius:99px;width:0;transition:width .35s ease}
+.prog-file{font-size:12px;color:var(--text3);margin-top:10px}
+
+/* RESULTS */
+#resultsSection{display:none}
+.results-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:10px}
+.results-title{font-size:17px;font-weight:600}
+.results-file{font-size:12px;color:var(--text3)}
+.results-actions{display:flex;gap:8px}
+
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:1.75rem}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.125rem}
+.stat-label{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);margin-bottom:6px;font-weight:500}
+.stat-val{font-size:26px;font-weight:700;color:var(--text)}
+.stat-val.red{color:var(--red)}.stat-val.amber{color:var(--amber)}.stat-val.green{color:var(--green)}.stat-val.blue{color:var(--blue)}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:2px}
+
+/* TOOLBAR */
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:1.25rem}
+.toolbar select,.toolbar input{font-size:13px;padding:6px 10px;border-radius:var(--rs);border:1px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer}
+.toolbar input{flex:1;min-width:180px}
+.count-badge{font-size:12px;color:var(--text3);margin-left:auto;white-space:nowrap}
+
+.sheet-tabs{display:flex;gap:4px;margin-bottom:1rem;flex-wrap:wrap}
+.tab{font-size:12px;font-weight:500;padding:4px 12px;border-radius:99px;border:1px solid var(--border);background:none;color:var(--text2);cursor:pointer;transition:all .15s}
+.tab:hover{border-color:var(--text3);color:var(--text)}
+.tab.active{background:var(--text);color:var(--surface);border-color:var(--text)}
+
+/* ISSUE CARDS */
+.issue-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:8px;overflow:hidden}
+.issue-header{display:flex;align-items:center;gap:10px;padding:11px 15px;cursor:pointer;user-select:none;transition:background .1s}
+.issue-header:hover{background:var(--surface2)}
+.sev-pill{font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;letter-spacing:.04em;flex-shrink:0}
+.sev-pill.CRITICAL{background:var(--red-bg);color:var(--red-t)}
+.sev-pill.HIGH{background:var(--amber-bg);color:var(--amber-t)}
+.sev-pill.MEDIUM{background:var(--green-bg);color:var(--green-t)}
+.issue-title{font-size:13px;font-weight:600;color:var(--text);flex:1;min-width:0}
+.issue-sheet-badge{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--border);color:var(--text3);white-space:nowrap;flex-shrink:0}
+.issue-count{font-size:12px;color:var(--text3);white-space:nowrap;flex-shrink:0}
+.chevron{font-size:10px;color:var(--text3);transition:transform .2s;flex-shrink:0}
+.chevron.open{transform:rotate(90deg)}
+
+.issue-body{display:none;border-top:1px solid var(--border);padding:14px 15px}
+.issue-body.open{display:block}
+.issue-desc{font-size:13px;color:var(--text2);margin-bottom:12px;line-height:1.65}
+
+.data-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-table th{text-align:left;color:var(--text3);font-weight:600;padding:5px 10px;border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface2)}
+.data-table td{padding:5px 10px;color:var(--text);border-bottom:1px solid var(--border)}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:var(--blue-bg)}
+.more-rows{font-size:12px;color:var(--text3);font-style:italic;padding:6px 10px;display:block}
+
+.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;display:inline-block}
+.tag.delete{background:var(--red-bg);color:var(--red-t)}
+.tag.fix{background:var(--amber-bg);color:var(--amber-t)}
+.tag.confirm{background:var(--blue-bg);color:var(--blue-t)}
+.tag.ok{background:var(--green-bg);color:var(--green-t)}
+
+/* EMPTY / CLEAN */
+.empty{text-align:center;padding:2.5rem;color:var(--text2);font-size:14px}
+.clean-state{background:var(--green-bg);border:1px solid #c0dd97;border-radius:var(--r);padding:2rem;text-align:center}
+.clean-icon{font-size:32px;margin-bottom:8px}
+.clean-title{font-size:16px;font-weight:600;color:var(--green-t);margin-bottom:4px}
+.clean-sub{font-size:13px;color:var(--green)}
+
+/* EXPORT */
+.export-wrap{margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border);display:flex;justify-content:flex-end}
+
+/* FOOTER */
+.footer{margin-top:3rem;padding-top:1.25rem;border-top:1px solid var(--border);font-size:12px;color:var(--text3);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--text);color:var(--surface);font-size:13px;font-weight:500;padding:10px 18px;border-radius:var(--rs);opacity:0;transform:translateY(8px);transition:all .25s;pointer-events:none;z-index:999}
+.toast.show{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div>
+      <div class="logo">GP Master File <span>Validator</span></div>
+      <div class="logo-sub">Validate Parts, Tyre &amp; Service master files before GP upload</div>
+    </div>
+    <div style="display:flex;gap:8px" id="headerActions">
+      <button class="btn" id="resetBtn" style="display:none" onclick="resetTool()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8a6 6 0 1 0 1.5-3.9"/><polyline points="2,4 2,8 6,8"/></svg>
+        Upload new file
+      </button>
+      <button class="btn primary" id="exportBtn" style="display:none" onclick="exportReport()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v8M5 7l3 3 3-3M2 12h12"/></svg>
+        Export Report
+      </button>
+    </div>
+  </div>
+
+  <!-- UPLOAD SECTION -->
+  <div id="uploadSection">
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <div class="drop-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="26" height="26">
+          <rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 16V8M8 12l4-4 4 4"/>
+        </svg>
+      </div>
+      <div class="drop-title">Drop your master file here</div>
+      <div class="drop-sub">or <b onclick="event.stopPropagation();document.getElementById('fileInput').click()">browse to upload</b></div>
+      <div class="drop-formats">Supports: .xlsx · .xls</div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls">
+    </div>
+
+    <div class="checklist">
+      <div class="check-item"><span class="check-dot"></span>Exact duplicates (name + number)</div>
+      <div class="check-item"><span class="check-dot"></span>Same name, different number</div>
+      <div class="check-item"><span class="check-dot"></span>Same number, different name</div>
+      <div class="check-item"><span class="check-dot"></span>Segment used under multiple sub-categories</div>
+      <div class="check-item"><span class="check-dot"></span>Sub-category under multiple categories</div>
+      <div class="check-item"><span class="check-dot"></span>Cross-sheet category &amp; segment conflicts</div>
+      <div class="check-item"><span class="check-dot"></span>Possible typos in sub-category names</div>
+      <div class="check-item"><span class="check-dot"></span>Missing part names or numbers</div>
+    </div>
+  </div>
+
+  <!-- PROGRESS SECTION -->
+  <div id="progressSection">
+    <div class="prog-title" id="progTitle">Reading file...</div>
+    <div class="prog-sub" id="progSub">Please wait while we validate your master file</div>
+    <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+    <div class="prog-file" id="progFile"></div>
+  </div>
+
+  <!-- RESULTS SECTION -->
+  <div id="resultsSection">
+    <div class="results-header">
+      <div>
+        <div class="results-title">Validation Results</div>
+        <div class="results-file" id="resultsFile"></div>
+      </div>
+    </div>
+
+    <div class="stat-grid" id="statGrid"></div>
+
+    <div class="sheet-tabs" id="sheetTabs"></div>
+
+    <div class="toolbar">
+      <select id="sevFilter" onchange="renderIssues()">
+        <option value="">All severities</option>
+        <option value="CRITICAL">Critical</option>
+        <option value="HIGH">High</option>
+        <option value="MEDIUM">Medium</option>
+      </select>
+      <select id="typeFilter" onchange="renderIssues()">
+        <option value="">All check types</option>
+      </select>
+      <input type="text" id="searchInput" placeholder="Search issues..." oninput="renderIssues()">
+      <span class="count-badge" id="countBadge"></span>
+    </div>
+
+    <div id="issuesList"></div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<div class="app" style="padding-top:0">
+  <div class="footer">
+    <span>GP Master File Validator &mdash; Internal Use Only</span>
+    <span id="footerFile"></span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────
+let allIssues = [];
+let activeSheet = 'All';
+let currentFileName = '';
+
+// ─── DRAG & DROP ─────────────────────────────────────────
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag'); if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', e => { if(e.target.files[0]) handleFile(e.target.files[0]); });
+
+// ─── FILE HANDLER ─────────────────────────────────────────
+function handleFile(file) {
+  if (!file.name.match(/\.xlsx?$/i)) { showToast('Please upload an .xlsx or .xls file'); return; }
+  currentFileName = file.name;
+  document.getElementById('uploadSection').style.display = 'none';
+  document.getElementById('progressSection').style.display = 'block';
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('progFile').textContent = file.name;
+  setProgress(10, 'Reading file...');
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      setProgress(30, 'Parsing sheets...');
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      setProgress(55, 'Running validation checks...');
+      setTimeout(() => {
+        try {
+          const issues = runValidation(wb);
+          setProgress(90, 'Building report...');
+          setTimeout(() => {
+            setProgress(100, 'Complete!');
+            setTimeout(() => showResults(issues, file.name), 300);
+          }, 300);
+        } catch(err) { handleError(err); }
+      }, 200);
+    } catch(err) { handleError(err); }
+  };
+  reader.onerror = () => handleError(new Error('Could not read file'));
+  reader.readAsArrayBuffer(file);
+}
+
+function handleError(err) {
+  document.getElementById('progressSection').style.display = 'none';
+  document.getElementById('uploadSection').style.display = 'block';
+  showToast('Error: ' + err.message);
+}
+
+function setProgress(pct, label) {
+  document.getElementById('progFill').style.width = pct + '%';
+  document.getElementById('progTitle').textContent = label;
+}
+
+// ─── SHEET PARSER ─────────────────────────────────────────
+function sheetToRows(wb, name) {
+  const ws = wb.Sheets[name];
+  if (!ws) return null;
+  const raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
+  return raw.map((row, i) => {
+    const clean = { _row: i + 2 };
+    Object.keys(row).forEach(k => {
+      const val = row[k];
+      clean[k.trim()] = (typeof val === 'string' ? val : String(val === null || val === undefined ? '' : val)).trim();
+    });
+    return clean;
+  });
+}
+
+function findSheet(wb, keywords) {
+  return wb.SheetNames.find(s => keywords.some(k => s.toLowerCase().includes(k.toLowerCase()))) || null;
+}
+
+// ─── VALIDATION ENGINE ────────────────────────────────────
+function runValidation(wb) {
+  const issues = [];
+
+  const partsName = findSheet(wb, ['part']);
+  const tyreName  = findSheet(wb, ['tyr', 'tire']);
+  const svcName   = findSheet(wb, ['service', 'svc']);
+
+  const parts = partsName ? sheetToRows(wb, partsName) : null;
+  const tyre  = tyreName  ? sheetToRows(wb, tyreName)  : null;
+  const svc   = svcName   ? sheetToRows(wb, svcName)   : null;
+
+  if (!parts && !tyre && !svc) {
+    issues.push({ sheet: 'File', severity: 'CRITICAL', type: 'Sheets not found',
+      value: 'No recognisable sheets', desc: 'Could not find Parts Master, Tyre Master, or Service Master sheets. Please ensure sheet names contain "Part", "Tyr/Tire", or "Service".',
+      rows: [] });
+    return issues;
+  }
+
+  // PARTS MASTER
+  if (parts) {
+    checkMissing(parts, ['PART NAME','PART NUMBER','CATEGORY','SUB-CATEGORY','SEGMENT'], 'Parts Master', issues);
+    checkExactDups(parts, 'PART NAME', 'PART NUMBER', 'Parts Master', issues);
+    checkSameNameDiffNum(parts, 'PART NAME', 'PART NUMBER', 'Parts Master', issues);
+    checkSameNumDiffName(parts, 'PART NAME', 'PART NUMBER', 'Parts Master', issues);
+    checkSegmentConflicts(parts, 'SEGMENT', 'SUB-CATEGORY', 'Parts Master', issues);
+    checkSubCatMultiCat(parts, 'SUB-CATEGORY', 'CATEGORY', 'Parts Master', issues);
+    checkTypos(parts, 'SUB-CATEGORY', 'Parts Master', issues);
+  }
+
+  // TYRE MASTER
+  if (tyre) {
+    checkMissing(tyre, ['PART NAME','PART NUMBER','CATEGORY','SUB-CATEGORY','SEGMENT'], 'Tyre Master', issues);
+    checkExactDups(tyre, 'PART NAME', 'PART NUMBER', 'Tyre Master', issues);
+    checkSameNameDiffNum(tyre, 'PART NAME', 'PART NUMBER', 'Tyre Master', issues);
+    checkSameNumDiffName(tyre, 'PART NAME', 'PART NUMBER', 'Tyre Master', issues);
+    checkSegmentConflicts(tyre, 'SEGMENT', 'SUB-CATEGORY', 'Tyre Master', issues);
+    checkSubCatMultiCat(tyre, 'SUB-CATEGORY', 'CATEGORY', 'Tyre Master', issues);
+  }
+
+  // SERVICE MASTER
+  if (svc) {
+    checkMissing(svc, ['SERVICE NAME','SERVICE NUMBER','CATEGORY','SUB-CATEGORY','SEGMENT'], 'Service Master', issues);
+    checkExactDups(svc, 'SERVICE NAME', 'SERVICE NUMBER', 'Service Master', issues);
+    checkSameNameDiffNum(svc, 'SERVICE NAME', 'SERVICE NUMBER', 'Service Master', issues);
+    checkSameNumDiffName(svc, 'SERVICE NAME', 'SERVICE NUMBER', 'Service Master', issues);
+    checkSegmentConflicts(svc, 'SEGMENT', 'SUB-CATEGORY', 'Service Master', issues);
+  }
+
+  // CROSS-SHEET
+  if (parts && tyre) {
+    checkCrossSheet(parts, 'CATEGORY', tyre, 'CATEGORY', 'Parts Master', 'Tyre Master', 'Parts + Tyre', issues);
+    checkCrossSheet(parts, 'SEGMENT',  tyre, 'SEGMENT',  'Parts Master', 'Tyre Master', 'Parts + Tyre', issues);
+    checkCrossSheet(parts, 'SUB-CATEGORY', tyre, 'SUB-CATEGORY', 'Parts Master', 'Tyre Master', 'Parts + Tyre', issues);
+  }
+  if (parts && svc) {
+    checkCrossSheet(parts, 'SEGMENT', svc, 'SEGMENT', 'Parts Master', 'Service Master', 'Parts + Service', issues);
+  }
+  if (tyre && svc) {
+    checkCrossSheet(tyre, 'SEGMENT', svc, 'SEGMENT', 'Tyre Master', 'Service Master', 'Tyre + Service', issues);
+  }
+
+  // Sort: CRITICAL first
+  const sevOrder = { CRITICAL: 0, HIGH: 1, MEDIUM: 2 };
+  issues.sort((a, b) => (sevOrder[a.severity] || 2) - (sevOrder[b.severity] || 2));
+  return issues;
+}
+
+// ─── INDIVIDUAL CHECKS ────────────────────────────────────
+function checkMissing(rows, cols, sheet, issues) {
+  cols.forEach(col => {
+    const missing = rows.filter(r => !r[col] || r[col] === '');
+    if (!missing.length) return;
+    issues.push({
+      sheet, severity: 'HIGH', type: 'Missing required field',
+      value: '"' + col + '" — ' + missing.length + ' row(s)',
+      desc: col + ' is blank in ' + missing.length + ' row(s). All rows must have a value in this column before GP upload.',
+      rows: missing.slice(0, 30).map(r => ({ 'Row #': r._row, 'Missing Field': col, 'Part/Service Name': r['PART NAME'] || r['SERVICE NAME'] || '—', 'Action': 'Fill in missing value' }))
+    });
+  });
+}
+
+function checkExactDups(rows, nameCol, numCol, sheet, issues) {
+  const map = {};
+  rows.forEach(r => {
+    const k = (r[nameCol]||'') + '|||' + (r[numCol]||'');
+    if (!map[k]) map[k] = [];
+    map[k].push(r);
+  });
+  const dups = Object.entries(map).filter(([,v]) => v.length > 1);
+  if (!dups.length) return;
+  const affected = dups.flatMap(([,v]) => v);
+  issues.push({
+    sheet, severity: 'CRITICAL', type: 'Exact Duplicate (Name + Number)',
+    value: dups.length + ' duplicate item(s) — ' + affected.length + ' rows',
+    desc: affected.length + ' rows are 100% identical (same ' + nameCol + ' AND same ' + numCol + '). Each duplicate item appears more than once — delete extra copies before upload.',
+    rows: affected.map(r => ({ 'Row #': r._row, [nameCol]: r[nameCol], [numCol]: r[numCol], 'Category': r['CATEGORY']||'', 'Sub-Category': r['SUB-CATEGORY']||'', 'Action': 'Delete duplicate' }))
+  });
+}
+
+function checkSameNameDiffNum(rows, nameCol, numCol, sheet, issues) {
+  const map = {};
+  rows.forEach(r => {
+    const n = r[nameCol]||'';
+    if (!n) return;
+    if (!map[n]) map[n] = new Set();
+    if (r[numCol]) map[n].add(r[numCol]);
+  });
+  const conflicts = Object.entries(map).filter(([,v]) => v.size > 1);
+  if (!conflicts.length) return;
+  const names = new Set(conflicts.map(([k]) => k));
+  const affected = rows.filter(r => names.has(r[nameCol]||''));
+  issues.push({
+    sheet, severity: 'HIGH', type: 'Same Name, Different Number',
+    value: conflicts.length + ' name(s) with multiple numbers',
+    desc: 'The same ' + nameCol + ' has been assigned different ' + numCol + 's. GP cannot have one name pointing to two numbers — confirm which number is correct for each.',
+    rows: affected.sort((a,b) => (a[nameCol]||'').localeCompare(b[nameCol]||'')).map(r => ({ 'Row #': r._row, [nameCol]: r[nameCol], [numCol]: r[numCol], 'Category': r['CATEGORY']||'', 'Sub-Category': r['SUB-CATEGORY']||'', 'Action': 'Confirm correct number' }))
+  });
+}
+
+function checkSameNumDiffName(rows, nameCol, numCol, sheet, issues) {
+  const map = {};
+  rows.forEach(r => {
+    const n = r[numCol]||'';
+    if (!n) return;
+    if (!map[n]) map[n] = new Set();
+    if (r[nameCol]) map[n].add(r[nameCol]);
+  });
+  const conflicts = Object.entries(map).filter(([,v]) => v.size > 1);
+  if (!conflicts.length) return;
+  const nums = new Set(conflicts.map(([k]) => k));
+  const affected = rows.filter(r => nums.has(r[numCol]||''));
+  issues.push({
+    sheet, severity: 'CRITICAL', type: 'Same Number, Different Name',
+    value: conflicts.length + ' number(s) shared by different names',
+    desc: 'The same ' + numCol + ' is assigned to different ' + nameCol + 's. Each number in GP must be unique — this will cause upload failure.',
+    rows: affected.sort((a,b) => (a[numCol]||'').localeCompare(b[numCol]||'')).map(r => ({ 'Row #': r._row, [nameCol]: r[nameCol], [numCol]: r[numCol], 'Category': r['CATEGORY']||'', 'Action': 'Confirm correct name' }))
+  });
+}
+
+function checkSegmentConflicts(rows, segCol, subCol, sheet, issues) {
+  const map = {};
+  rows.forEach(r => {
+    const seg = r[segCol]||'', sub = r[subCol]||'';
+    if (!seg || !sub) return;
+    if (!map[seg]) map[seg] = new Set();
+    map[seg].add(sub);
+  });
+  Object.entries(map).filter(([,v]) => v.size > 1).forEach(([seg, subs]) => {
+    const affected = rows.filter(r => (r[segCol]||'') === seg);
+    issues.push({
+      sheet, severity: 'CRITICAL', type: 'Segment used under multiple Sub-Categories',
+      value: '"' + seg + '" — ' + subs.size + ' sub-categories',
+      desc: 'Segment "' + seg + '" appears under: ' + [...subs].join(', ') + '. GP requires each segment name to be unique per sub-category — the same segment cannot be reused across different sub-categories.',
+      rows: affected.slice(0, 25).map(r => ({ 'Row #': r._row, 'Segment': r[segCol], 'Sub-Category': r[subCol]||'', 'Category': r['CATEGORY']||'', 'Action': 'Rename to make unique per sub-category' }))
+    });
+  });
+}
+
+function checkSubCatMultiCat(rows, subCol, catCol, sheet, issues) {
+  const map = {};
+  rows.forEach(r => {
+    const sub = r[subCol]||'', cat = r[catCol]||'';
+    if (!sub || !cat) return;
+    if (!map[sub]) map[sub] = new Set();
+    map[sub].add(cat);
+  });
+  Object.entries(map).filter(([,v]) => v.size > 1).forEach(([sub, cats]) => {
+    const affected = rows.filter(r => (r[subCol]||'') === sub);
+    issues.push({
+      sheet, severity: 'HIGH', type: 'Sub-Category under multiple Categories',
+      value: '"' + sub + '" in ' + cats.size + ' categories',
+      desc: 'Sub-Category "' + sub + '" appears under: ' + [...cats].join(', ') + '. Each sub-category must belong to only one parent category in GP.',
+      rows: affected.slice(0,25).map(r => ({ 'Row #': r._row, 'Sub-Category': r[subCol], 'Category': r[catCol]||'', 'Action': 'Assign to single category only' }))
+    });
+  });
+}
+
+function checkTypos(rows, col, sheet, issues) {
+  const vals = [...new Set(rows.map(r => r[col]||'').filter(Boolean))];
+  const seen = new Set();
+  vals.forEach(v => {
+    vals.forEach(w => {
+      if (v >= w) return;
+      const key = v + '|||' + w;
+      if (seen.has(key)) return;
+      const dist = levenshtein(v.toLowerCase(), w.toLowerCase());
+      if (dist > 0 && dist <= 2) {
+        seen.add(key);
+        const rowsA = rows.filter(r => r[col] === v);
+        const rowsB = rows.filter(r => r[col] === w);
+        issues.push({
+          sheet, severity: 'MEDIUM', type: 'Possible Typo in ' + col,
+          value: '"' + v + '" vs "' + w + '"',
+          desc: '"' + v + '" and "' + w + '" are very similar — one may be a typo of the other. If they refer to the same value, GP will create two separate sub-category entries. Pick one consistent spelling.',
+          rows: [...rowsA, ...rowsB].slice(0,20).map(r => ({ 'Row #': r._row, 'Part Name': r['PART NAME']||r['SERVICE NAME']||'', [col]: r[col], 'Action': 'Fix typo — use one spelling' }))
+        });
+      }
+    });
+  });
+}
+
+function checkCrossSheet(rowsA, colA, rowsB, colB, sheetA, sheetB, label, issues) {
+  if (!rowsA || !rowsB) return;
+  const valsA = new Set(rowsA.map(r => r[colA]||'').filter(Boolean));
+  const valsB = new Set(rowsB.map(r => r[colB]||'').filter(Boolean));
+  [...valsA].filter(v => valsB.has(v)).forEach(v => {
+    issues.push({
+      sheet: label, severity: 'CRITICAL', type: colA + ' duplicated across sheets',
+      value: '"' + v + '"',
+      desc: '"' + v + '" exists in both ' + sheetA + ' and ' + sheetB + '. GP uses one global list for categories/sub-categories/segments — duplicates across sheets will cause conflicts on upload.',
+      rows: [
+        ...rowsA.filter(r => r[colA]===v).slice(0,5).map(r => ({ Sheet: sheetA, 'Row #': r._row, 'Value': v, 'Name': r['PART NAME']||r['SERVICE NAME']||'' })),
+        ...rowsB.filter(r => r[colB]===v).slice(0,5).map(r => ({ Sheet: sheetB, 'Row #': r._row, 'Value': v, 'Name': r['PART NAME']||r['SERVICE NAME']||'' }))
+      ]
+    });
+  });
+}
+
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i===0?j:j===0?i:0));
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++)
+    dp[i][j]=a[i-1]===b[j-1]?dp[i-1][j-1]:1+Math.min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1]);
+  return dp[m][n];
+}
+
+// ─── SHOW RESULTS ─────────────────────────────────────────
+function showResults(issues, fileName) {
+  allIssues = issues;
+  document.getElementById('progressSection').style.display = 'none';
+  document.getElementById('resultsSection').style.display = 'block';
+  document.getElementById('resetBtn').style.display = '';
+  document.getElementById('exportBtn').style.display = '';
+  document.getElementById('resultsFile').textContent = fileName;
+  document.getElementById('footerFile').textContent = 'File: ' + fileName;
+
+  const critical = issues.filter(i=>i.severity==='CRITICAL').length;
+  const high = issues.filter(i=>i.severity==='HIGH').length;
+  const medium = issues.filter(i=>i.severity==='MEDIUM').length;
+  const totalRows = issues.reduce((s,i)=>s+(i.rows||[]).length,0);
+
+  document.getElementById('statGrid').innerHTML = `
+    <div class="stat"><div class="stat-label">Total Issues</div><div class="stat-val">${issues.length}</div><div class="stat-sub">across all sheets</div></div>
+    <div class="stat"><div class="stat-label">Critical</div><div class="stat-val red">${critical}</div><div class="stat-sub">must fix before upload</div></div>
+    <div class="stat"><div class="stat-label">High</div><div class="stat-val amber">${high}</div><div class="stat-sub">needs client confirmation</div></div>
+    <div class="stat"><div class="stat-label">Medium</div><div class="stat-val blue">${medium}</div><div class="stat-sub">review recommended</div></div>
+    <div class="stat"><div class="stat-label">Rows Affected</div><div class="stat-val">${totalRows}</div><div class="stat-sub">total data rows flagged</div></div>
+  `;
+
+  const sheets = ['All', ...new Set(issues.map(i=>i.sheet))];
+  document.getElementById('sheetTabs').innerHTML = sheets.map(s =>
+    `<button class="tab${s==='All'?' active':''}" onclick="setSheet('${s}')">${s}</button>`
+  ).join('');
+
+  const types = [...new Set(issues.map(i=>i.type))];
+  document.getElementById('typeFilter').innerHTML =
+    '<option value="">All check types</option>' + types.map(t=>`<option value="${t}">${t}</option>`).join('');
+
+  renderIssues();
+  showToast(issues.length === 0 ? 'All checks passed!' : issues.length + ' issue(s) found — review below');
+}
+
+function setSheet(s) {
+  activeSheet = s;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.textContent===s));
+  renderIssues();
+}
+
+function renderIssues() {
+  const sev = document.getElementById('sevFilter').value;
+  const type = document.getElementById('typeFilter').value;
+  const search = (document.getElementById('searchInput').value||'').toLowerCase();
+
+  const filtered = allIssues.filter(i => {
+    if (activeSheet !== 'All' && i.sheet !== activeSheet) return false;
+    if (sev && i.severity !== sev) return false;
+    if (type && i.type !== type) return false;
+    if (search && !i.value.toLowerCase().includes(search) && !i.type.toLowerCase().includes(search) && !i.desc.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  document.getElementById('countBadge').textContent = filtered.length + ' issue' + (filtered.length!==1?'s':'') + ' shown';
+
+  const container = document.getElementById('issuesList');
+  if (!filtered.length && allIssues.length === 0) {
+    container.innerHTML = `<div class="clean-state"><div class="clean-icon">✓</div><div class="clean-title">All checks passed!</div><div class="clean-sub">No issues found. This file is ready for GP upload.</div></div>`;
+    return;
+  }
+  if (!filtered.length) { container.innerHTML = '<div class="empty">No issues match your current filters.</div>'; return; }
+
+  container.innerHTML = filtered.map((issue, idx) => {
+    const cols = issue.rows && issue.rows.length ? Object.keys(issue.rows[0]) : [];
+    const tableHtml = issue.rows && issue.rows.length ? `
+      <div style="overflow-x:auto;border-radius:var(--rs);border:1px solid var(--border);margin-top:8px">
+        <table class="data-table">
+          <thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${issue.rows.slice(0,20).map(r=>`<tr>${cols.map(c=>{
+              const v = r[c]||'';
+              if(c==='Action'){
+                const cls = v.includes('Delete')?'delete':v.includes('Fix')||v.includes('typo')?'fix':v.includes('Confirm')||v.includes('correct')?'confirm':'ok';
+                return `<td><span class="tag ${cls}">${v}</span></td>`;
+              }
+              return `<td>${v}</td>`;
+            }).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+        ${issue.rows.length > 20 ? `<span class="more-rows">... and ${issue.rows.length-20} more rows not shown</span>` : ''}
+      </div>` : '';
+
+    return `<div class="issue-card">
+      <div class="issue-header" onclick="toggleIssue(${idx})">
+        <span class="sev-pill ${issue.severity}">${issue.severity}</span>
+        <span class="issue-title">${issue.type} &mdash; ${issue.value}</span>
+        <span class="issue-sheet-badge">${issue.sheet}</span>
+        <span class="issue-count">${(issue.rows||[]).length} rows</span>
+        <span class="chevron" id="chev-${idx}">&#9654;</span>
+      </div>
+      <div class="issue-body" id="body-${idx}">
+        <div class="issue-desc">${issue.desc}</div>
+        ${tableHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleIssue(idx) {
+  document.getElementById('body-'+idx).classList.toggle('open');
+  document.getElementById('chev-'+idx).classList.toggle('open');
+}
+
+// ─── EXPORT ───────────────────────────────────────────────
+function exportReport() {
+  if (!allIssues.length) { showToast('No issues to export'); return; }
+  try {
+    const wb = XLSX.utils.book_new();
+
+    // Summary sheet
+    const summaryData = [
+      ['GP MASTER FILE VALIDATION REPORT'],
+      ['File:', currentFileName],
+      ['Generated:', new Date().toLocaleString()],
+      [],
+      ['#', 'Sheet', 'Severity', 'Check Type', 'Value / Item', 'Rows Affected', 'Description']
+    ];
+    allIssues.forEach((issue, i) => {
+      summaryData.push([i+1, issue.sheet, issue.severity, issue.type, issue.value, (issue.rows||[]).length, issue.desc]);
+    });
+    const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+    wsSummary['!cols'] = [{wch:4},{wch:20},{wch:12},{wch:35},{wch:40},{wch:14},{wch:70}];
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
+
+    // Detail sheets per check type
+    const byType = {};
+    allIssues.forEach(issue => {
+      const key = issue.sheet + ' - ' + issue.type.substring(0, 20);
+      if (!byType[key]) byType[key] = [];
+      byType[key].push(issue);
+    });
+
+    const sheetGroups = {};
+    allIssues.forEach(issue => {
+      const key = issue.sheet.substring(0,20);
+      if (!sheetGroups[key]) sheetGroups[key] = [];
+      if (issue.rows && issue.rows.length) sheetGroups[key].push(issue);
+    });
+
+    Object.entries(sheetGroups).forEach(([sheetKey, issues]) => {
+      const rows = [['Sheet', 'Severity', 'Check Type', 'Value']];
+      const allCols = new Set();
+      issues.forEach(issue => (issue.rows||[]).forEach(r => Object.keys(r).forEach(k => allCols.add(k))));
+      const colArr = [...allCols];
+      rows[0].push(...colArr);
+
+      issues.forEach(issue => {
+        rows.push([issue.sheet, issue.severity, issue.type, issue.value, ...colArr.map(()=>'')]);
+        (issue.rows||[]).forEach(r => rows.push(['','','','', ...colArr.map(c=>r[c]||'')]));
+        rows.push([]);
+      });
+
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      const safeName = sheetKey.replace(/[\\\/\?\*\[\]]/g,'').substring(0,31);
+      XLSX.utils.book_append_sheet(wb, ws, safeName);
+    });
+
+    const date = new Date().toISOString().slice(0,10);
+    XLSX.writeFile(wb, 'GP_Validation_Report_' + date + '.xlsx');
+    showToast('Report exported successfully');
+  } catch(err) { showToast('Export failed: ' + err.message); }
+}
+
+// ─── RESET ────────────────────────────────────────────────
+function resetTool() {
+  allIssues = []; activeSheet = 'All'; currentFileName = '';
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('uploadSection').style.display = 'block';
+  document.getElementById('resetBtn').style.display = 'none';
+  document.getElementById('exportBtn').style.display = 'none';
+  document.getElementById('footerFile').textContent = '';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('sevFilter').value = '';
+  document.getElementById('typeFilter').value = '';
+  document.getElementById('searchInput').value = '';
+}
+
+// ─── TOAST ────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
